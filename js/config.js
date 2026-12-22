@@ -26,8 +26,7 @@ const MODELS = [
   {id:"knmi_harmonie_arome_europe", name:"HARMONIE 5,5 км (KNMI)", grp:"reg", step:1, c:"#455a64"},
   {id:"jma_seamless",         name:"JMA (Японія)",              grp:"extra", step:6, c:"#e377c2"},
   {id:"gem_seamless",         name:"GEM (Канада)",              grp:"extra", step:3, c:"#7f7f7f"},
-  {id:"cma_grapes_global",    name:"GRAPES (Китай)",            grp:"extra", step:3, c:"#bcbd22"},
-  {id:"gfs_graphcast025",     name:"GraphCast (Google, ШІ)",    grp:"extra", step:6, c:"#b15928"}
+  {id:"cma_grapes_global",    name:"GRAPES (Китай)",            grp:"extra", step:3, c:"#bcbd22"}
 ];
 const ENS_IDS = ["ecmwf_ifs025", "ecmwf_ifs025_ensemble"]; // пробуємо по черзі
 const WET = 0.1; // мм за годину — поріг «є опади»

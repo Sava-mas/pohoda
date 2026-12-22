@@ -14,6 +14,7 @@ const isSnow = c => c!=null && ((c>=71&&c<=77)||c===85||c===86);
 const isFog = c => c===45||c===48;
 const fmt = (v,d=0) => v==null||Number.isNaN(v) ? '<span class="na">—</span>' : v.toFixed(d);
 const mean = a => { const b=a.filter(x=>x!=null); return b.length? b.reduce((s,x)=>s+x,0)/b.length : null; };
+const median = a => { const b=a.filter(x=>x!=null).sort((x,y)=>x-y); if(!b.length) return null; const m=b.length>>1; return b.length%2? b[m] : (b[m-1]+b[m])/2; };
 const spread = a => { const b=a.filter(x=>x!=null); return b.length>1? Math.max(...b)-Math.min(...b) : null; };
 const dayName = s => new Date(s+"T12:00").toLocaleDateString("uk-UA",{weekday:"long",day:"numeric",month:"long"});
 const dayShort = s => new Date(s+"T12:00").toLocaleDateString("uk-UA",{weekday:"short",day:"numeric"});
@@ -31,7 +32,7 @@ function fcUrlBasic(id){
 function fcUrl(id, vis){
   return `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}`+
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max,weather_code`+
-    `&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m${vis?',visibility':''}`+
+    `&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m${vis?',visibility,apparent_temperature,snow_depth':''}`+
     `&models=${id}&timezone=auto&forecast_days=${DAYS}&wind_speed_unit=ms`;
 }
 let STALE_AT = null; // якщо відповідь прийшла зі збереженої копії (немає мережі) — час, коли її було отримано
@@ -40,8 +41,8 @@ async function getJSON(u){
     const at=+r.headers.get("x-fetched-at"); if(r.headers.get("x-from-cache") && at) STALE_AT = STALE_AT==null? at : Math.min(STALE_AT, at);
     return await r.json(); }catch(e){ return null; } }
 async function getEnsemble(){
-  for(const id of ENS_IDS){
-    const d = await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=precipitation&models=${id}&timezone=auto&forecast_days=${DAYS}`);
+  for(const vars of ["temperature_2m,precipitation,snowfall","precipitation"]) for(const id of ENS_IDS){
+    const d = await getJSON(`https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${LAT}&longitude=${LON}&hourly=${vars}&models=${id}&timezone=auto&forecast_days=${DAYS}`);
     if(d && d.hourly) return d;
   }
   return null;
@@ -56,15 +57,15 @@ async function load(){
   const tok = ++LOADTOK; STALE_AT = null;
   const st = document.getElementById("status");
   st.textContent = "Завантаження…";
-  const [res, ens] = await Promise.all([ Promise.all(MODELS.map(m=>getJSON(fcUrl(m.id,true)).then(d=>d||getJSON(fcUrl(m.id))).then(d=>d||getJSON(fcUrlBasic(m.id))))), getEnsemble() ]);
+  const [res, ens, ver] = await Promise.all([ Promise.all(MODELS.map(m=>getJSON(fcUrl(m.id,true)).then(d=>d||getJSON(fcUrl(m.id))).then(d=>d||getJSON(fcUrlBasic(m.id))))), getEnsemble(), getVerify() ]);
   if(tok !== LOADTOK) return; // тим часом вибрали інше місце
   RES = res.map((d,j)=> covers(d) ? d : null);
-  ENS = ens;
+  ENS = ens; if(ver) VER = ver;
   const ok = RES.filter(Boolean).length;
   if(!ok){ st.innerHTML='<span class="err">Не вдалося отримати дані, і збереженого прогнозу для цього місця ще немає. Перевірте інтернет і натисніть ↻.</span>'; return; }
   const base = RES.find(Boolean);
   NOWISO = new Date(Date.now() + base.utc_offset_seconds*1000).toISOString().slice(0,13);
-  renderNow(); renderWarnings(); renderHourly(); renderDays();
+  buildConsensus(); renderStation(); renderNow(); renderWarnings(); renderHourly(); renderDays();
   const failed = MODELS.filter((m,j)=>m.grp!=="reg" && !RES[j]).map(short);
   const regOk = MODELS.filter((m,j)=>m.grp==="reg" && RES[j]).map(short);
   const regNo = MODELS.filter((m,j)=>m.grp==="reg" && !RES[j]).map(short);
@@ -104,18 +105,20 @@ function renderNow(){
   }).filter(Boolean);
   const el=document.getElementById("now");
   if(!items.length){ el.innerHTML='<div class="sub">Немає даних на поточну годину.</div>'; return; }
-  const ts=items.map(i=>i.t), avg=mean(ts), lo=Math.min(...ts), hi=Math.max(...ts);
+  const ts=items.map(i=>i.t), avg=CONS.h[CONS.now].temp, lo=Math.min(...ts), hi=Math.max(...ts);
   const cnt={}; items.forEach(i=>{ if(i.w!=null) cnt[i.w]=(cnt[i.w]||0)+1; });
   const wc = Object.keys(cnt).length ? +Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0] : null;
-  const pAvg=mean(items.map(i=>i.p)), wAvg=mean(items.map(i=>i.ws)), gAvg=mean(items.map(i=>i.g));
+  const C=CONS.h[CONS.now], pAvg=C.pr, wAvg=C.ws, gAvg=C.g, fl=C.feel;
+  const fresh=CONS.h.slice(CONS.now, CONS.now+24).reduce((s,h)=>s+(h.sn||0),0);
   // ймовірність опадів у найближчі 3 години (ансамбль)
   let p3=null;
   if(ENS){ const i=ENS.hourly.time.findIndex(t=>t.slice(0,13)===NOWISO);
     if(i>=0 && i+3<ENS.hourly.time.length) p3=ensProbHour(ENS.hourly.time[i+3],3); }
   el.innerHTML = `
     <div class="heroBox ${(()=>{const h=+NOWISO.slice(11,13); return h>=7&&h<17?"day":"night";})()}"><div class="hero"><div class="ic">${WMO(wc)}</div>
-      <div><div class="t">${Math.round(avg)}°</div><div class="desc">${WTXT(wc)}</div><div class="rg">моделі: від ${Math.round(lo)}° до ${Math.round(hi)}°</div></div></div>
-    <div class="facts"><span>💧 <b>${fmt(pAvg,1)}</b> мм/год</span><span>💨 <b>${fmt(wAvg)}</b> м/с${gAvg!=null&&gAvg>=8?`, пориви до <b>${Math.round(gAvg)}</b>`:''}</span>${p3==null?'':`<span>☔ <b>${p3}%</b> опадів у найближчі 3 год</span>`}</div></div>
+      <div><div class="t">${deg(avg)}</div><div class="desc">${WTXT(wc)}${fl!=null&&Math.round(avg)-Math.round(fl)>=2?` · відчувається як ${deg(fl)}`:''}</div><div class="rg">моделі: від ${deg(lo)} до ${deg(hi)}${CONS.corrected?' · з поправкою за станцією':''}</div></div></div>
+    <div class="facts"><span>💧 <b>${fmt(pAvg,1)}</b> мм/год</span><span>💨 <b>${fmt(wAvg)}</b> м/с${gAvg!=null&&gAvg>=8?`, пориви до <b>${Math.round(gAvg)}</b>`:''}</span>${p3==null?'':`<span>☔ <b>${p3}%</b> опадів у найближчі 3 год</span>`}${C.depth!=null&&C.depth>=1?`<span>❄️ на землі ~<b>${Math.round(C.depth)}</b> см</span>`:''}${fresh>=0.5?`<span>🌨 за добу додасться ~<b>${cmf(fresh)}</b> см</span>`:''}</div></div>
+    ${(x=>x?`<p class="headline">${x}</p>`:'')(headline())}
     ${outlook24()}
     <details class="sm"><summary>За моделями (${items.length})</summary>
       <div class="mods">${items.map(i=>`<div><span>${short(i.m)}</span><span>${WMO(i.w)} <b>${Math.round(i.t)}°</b></span></div>`).join("")}</div>
@@ -126,33 +129,23 @@ function renderNow(){
 function outlook24(){
   const base = RES.find(Boolean); const bt = base.hourly.time;
   const s0 = bt.findIndex(t=>t.slice(0,13)===NOWISO); if(s0<0) return "";
-  const times = bt.slice(s0, s0+25);
   const today = NOWISO.slice(0,10);
   const tomorrow = new Date(Date.parse(today+"T12:00Z")+864e5).toISOString().slice(0,10);
   const lbl = t => { const d=t.slice(0,10), h=t.slice(11,13)+":00";
     const nightish = +t.slice(11,13)<6 ? " (вночі)" : "";
     return d===today ? h : d===tomorrow ? "завтра о "+h+nightish : dayShort(d)+" "+h; };
-  const js = MODELS.map((m,j)=>j).filter(j=>MODELS[j].grp!=="extra" && RES[j]);
-  const hrs = times.map(t=>{
-    const temps=[],prs=[],ws=[],codes=[],gs=[],sns=[];
-    js.forEach(j=>{ const H=RES[j].hourly, i=H.time.indexOf(t); if(i<0) return;
-      const v=H.temperature_2m?.[i]; if(v==null) return; temps.push(v);
-      if(H.precipitation?.[i]!=null) prs.push(H.precipitation[i]);
-      if(H.wind_speed_10m?.[i]!=null) ws.push(H.wind_speed_10m[i]);
-      if(H.wind_gusts_10m?.[i]!=null) gs.push(H.wind_gusts_10m[i]);
-      if(H.snowfall?.[i]!=null) sns.push(H.snowfall[i]>0?1:0);
-      if(H.weather_code?.[i]!=null) codes.push(H.weather_code[i]); });
-    return {t, temp:mean(temps), pr:mean(prs), ws:mean(ws), g:mean(gs), snf:mean(sns), snow:codes.filter(isSnow).length>codes.length/2, fog:codes.filter(isFog).length>=codes.length/2 && codes.length>0};
-  }).filter(h=>h.temp!=null);
+  const hrs = CONS.h.slice(CONS.now, CONS.now+25).filter(h=>h.temp!=null).map(h=>({...h, fog:h.fog>=0.5}));
   if(hrs.length<6) return "";
   const out=[];
   // температура
   const tmin = hrs.reduce((a,b)=>b.temp<a.temp?b:a), tmax = hrs.reduce((a,b)=>b.temp>a.temp?b:a);
   const now=hrs[0].temp, end=hrs[hrs.length-1].temp;
-  let tline = `🌡 Від <b>${Math.round(tmin.temp)}°</b> (${lbl(tmin.t)}) до <b>${Math.round(tmax.temp)}°</b> (${lbl(tmax.t)})`;
+  let tline = `🌡 Від <b>${deg(tmin.temp)}</b> (${lbl(tmin.t)}) до <b>${deg(tmax.temp)}</b> (${lbl(tmax.t)})`;
   const d = end-now; tline += Math.abs(d)<2 ? "; за добу майже без змін." : d>0 ? `; через добу на ~${Math.round(d)}° тепліше.` : `; через добу на ~${Math.round(-d)}° холодніше.`;
   out.push(tline);
-  if(tmin.temp<=0 && now>0) out.push(`❄️ Заморозок до <b>${Math.round(tmin.temp)}°</b> близько ${lbl(tmin.t)}.`);
+  if(tmin.temp<=0 && now>0) out.push(`❄️ Заморозок до <b>${deg(tmin.temp)}</b> близько ${lbl(tmin.t)}.`);
+  const fmin = hrs.reduce((a,b)=>b.feel<a.feel?b:a);
+  if(fmin.feel<=-5 && fmin.temp-fmin.feel>=3) out.push(`🥶 Через вітер відчуватиметься як <b>${deg(fmin.feel)}</b> (${lbl(fmin.t)}).`);
   // опади
   const total = hrs.reduce((s,h)=>s+(h.pr||0),0);
   const snowy = hrs.filter(h=>h.snow).length > hrs.filter(h=>(h.pr||0)>=0.1).length/2;
@@ -283,7 +276,7 @@ function renderHourly(){
     return pts.length? pts : null;
   });
   // легенда
-  document.getElementById("legend").innerHTML = MODELS.map((m,j)=> series[j] ?
+  document.getElementById("legend").innerHTML = `<b class="lgc"><i></i>Підсумок</b>` + MODELS.map((m,j)=> series[j] ?
     `<span data-j="${j}" class="${hidden.has(j)?'off':''}"><i style="background:${m.c}"></i>${short(m)} · ${m.step} год</span>` : "").join("");
   document.querySelectorAll("#legend span").forEach(el=>el.onclick=()=>{
     const j=+el.dataset.j; hidden.has(j)?hidden.delete(j):hidden.add(j); renderHourly(); });
@@ -292,7 +285,8 @@ function renderHourly(){
   // графік
   const box=document.getElementById("chart"); const W=Math.round(Math.max(300, Math.min(900, box.clientWidth||720)));
   const Hh=Math.round(Math.max(210, Math.min(280, W*0.6))),L=36,R=6,T=10,B=56,PB=24; // PB — висота смуги ймовірності
-  const all = series.flatMap((s,j)=> s&&!hidden.has(j) ? s.map(p=>p.temp) : []);
+  const cons = times.map((t,k)=>({k, i:start+k, temp:CONS.h[start+k]?.temp})).filter(p=>p.temp!=null).map(p=>({...p, r:ensHourRange(p.i)}));
+  const all = series.flatMap((s,j)=> s&&!hidden.has(j) ? s.map(p=>p.temp) : []).concat(cons.flatMap(p=>p.r?[p.temp,p.r.lo,p.r.hi]:[p.temp]));
   let g='';
   const x=k=>L+(W-L-R)*k/Math.max(N-1,1);
   if(all.length){
@@ -301,9 +295,12 @@ function renderHourly(){
     const sY=(hi-lo)>12?4:2;
     for(let v=Math.ceil(lo/sY)*sY; v<=hi; v+=sY)
       g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity="${v===0?.5:.12}"/><text x="${L-4}" y="${y(v)+4}" text-anchor="end">${v}°</text>`;
+    const band=cons.filter(p=>p.r);
+    if(band.length>1) g+=`<polygon class="band" points="${band.map(p=>x(p.k)+','+y(p.r.hi)).concat([...band].reverse().map(p=>x(p.k)+','+y(p.r.lo))).join(' ')}"/>`;
     series.forEach((s,j)=>{ if(!s||hidden.has(j)) return; const c=MODELS[j].c;
-      g+=`<polyline fill="none" stroke="${c}" stroke-width="2" points="${s.map(p=>x(p.k)+','+y(p.temp)).join(' ')}"/>`;
+      g+=`<polyline fill="none" stroke="${c}" stroke-width="1.3" stroke-opacity=".65" points="${s.map(p=>x(p.k)+','+y(p.temp)).join(' ')}"/>`;
       if(MODELS[j].step>1) g+=s.map(p=>`<circle cx="${x(p.k)}" cy="${y(p.temp)}" r="2.5" fill="${c}"/>`).join(''); });
+    g+=`<polyline class="cons" points="${cons.map(p=>x(p.k)+','+y(p.temp)).join(' ')}"/>`;
   }
   // смуга ймовірності
   const pTop=Hh-B+18, bw=(W-L-R)/Math.max(N-1,1)*3*0.8;
@@ -333,12 +330,11 @@ function renderHourly(){
   // підпис вибраної години під графіком
   CUR.info = k => {
     const t=times[k]; if(!t) return "";
-    const pts=vis.map(j=>maps[j][k]).filter(Boolean), ts=pts.map(p=>p.temp);
+    const c=CONS.h[start+k], rg=ensHourRange(start+k);
     let pk=null; for(let q=k;q<Math.min(k+3,N);q++){ if(prob[q]!=null){pk=prob[q];break;} }
-    const sn=pts.some(p=>p.sn>0);
     return `<b>${dayShort(t.slice(0,10))}, ${t.slice(11,16)}</b>`+
-      (ts.length? ` · <b>${Math.round(mean(ts))}°</b>`+(ts.length>1? ` (${Math.round(Math.min(...ts))}…${Math.round(Math.max(...ts))}°)`:"") : "")+
-      (pk!=null? ` · ☔ ${pk}%`:"")+(sn? " · ❄":"");
+      (c&&c.temp!=null? ` · <b>${deg(c.temp)}</b>`+(rng(rg)? ` (${rng(rg)})`:"")+(Math.round(c.temp)-Math.round(c.feel)>=2? ` · як ${deg(c.feel)}`:"") : "")+
+      (pk!=null? ` · ☔ ${pk}%`:"")+(c&&c.snf>=.34? " · ❄":"");
   };
   document.getElementById("hourly").innerHTML = html+'</tbody>';
   document.querySelectorAll("#hourly tbody tr").forEach(tr=>tr.onclick=()=>setCursor(+tr.dataset.k, "smooth"));
@@ -406,7 +402,9 @@ chartEl.addEventListener("pointermove", e=>{ if(dragging) chartPick(e); });
 
 function dayTable(day, js, withAvg){
   const val=(j,k)=>{const D=RES[j]?.daily; if(!D) return null; const i=D.time.indexOf(day); return i<0?null:(D[k]?.[i]??null);};
-  const live = js.filter(j=>val(j,"temperature_2m_max")!=null);
+  // день рахується, лише якщо модель покриває його майже повністю: інакше макс і мін хибні
+  const cov=j=>{ const H=RES[j]?.hourly; if(!H) return 0; let n=0; H.time.forEach((t,i)=>{ if(t.startsWith(day)&&H.temperature_2m[i]!=null) n++; }); return n; };
+  const live = js.filter(j=>val(j,"temperature_2m_max")!=null && cov(j)>=18);
   if(!live.length) return {html:"", tmax:[]};
   const tmax=live.map(j=>val(j,"temperature_2m_max"));
   let rows='';
@@ -417,8 +415,8 @@ function dayTable(day, js, withAvg){
     rows+=`<tr><td>${WMO(val(j,"weather_code"))} ${short(m)}</td><td class="tmax">${fmt(val(j,"temperature_2m_max"))}°</td><td class="tmin">${fmt(val(j,"temperature_2m_min"))}°</td><td class="pr">${val(j,"snowfall_sum")>0?"❄ ":""}${fmt(val(j,"precipitation_sum"),1)}</td><td>${fmt(val(j,"wind_speed_10m_max"))}${val(j,"wind_gusts_10m_max")!=null?" / "+Math.round(val(j,"wind_gusts_10m_max")):""}</td></tr>`;
   });
   if(withAvg){
-    const a=k=>mean(live.map(j=>val(j,k)));
-    rows+=`<tr class="avg"><td>Середнє</td><td class="tmax">${fmt(a("temperature_2m_max"))}°</td><td class="tmin">${fmt(a("temperature_2m_min"))}°</td><td class="pr">${fmt(a("precipitation_sum"),1)}</td><td>${fmt(a("wind_speed_10m_max"))}${a("wind_gusts_10m_max")!=null?" / "+Math.round(a("wind_gusts_10m_max")):""}</td></tr>`;
+    const S=daySummary(day);
+    if(S) rows=`<tr class="avg"><td>Підсумок</td><td class="tmax">${deg(S.mx)}</td><td class="tmin">${deg(S.mn)}</td><td class="pr">${S.sn>=0.1?"❄ ":""}${S.pr.toFixed(1)}</td><td>${Math.round(S.ws)} / ${Math.round(S.g)}</td></tr>`+rows;
   }
   return {html:`<table><thead><tr><th>Модель</th><th>макс</th><th>мін</th><th>мм</th><th>вітер / пориви</th></tr></thead><tbody>${rows}</tbody></table>`, tmax};
 }
@@ -433,7 +431,12 @@ function renderDays(){
     const ag = sp==null?"": sp<=2?`<span class="badge ok">моделі згодні (±${sp.toFixed(0)}°)</span>`: sp<=4?`<span class="badge warn">розбіжність ${sp.toFixed(0)}°</span>`:`<span class="badge bad">велика розбіжність ${sp.toFixed(0)}°</span>`;
     const pd = ensProbDay(day);
     const pb = pd==null?"":`<span class="badge ens">☔ опади ${pd}% (ансамбль ECMWF)</span>`;
-    return `<section class="card"><h2><span>${dayName(day)}</span><span>${pb} ${ag}</span></h2>${html}</section>`;
+    const S = daySummary(day);
+    const sm = !S? "" : `<div class="dsum"><span>☀️ вдень <b>${deg(S.mx)}</b>${rng(S.rmx)?` <i>${rng(S.rmx)}</i>`:""}</span><span>🌙 найнижча <b>${deg(S.mn)}</b>${rng(S.rmn)?` <i>${rng(S.rmn)}</i>`:""}</span>`+
+      (S.mn-S.feel>=3&&S.feel<0? `<span>🥶 відчувається до <b>${deg(S.feel)}</b></span>`:"")+
+      (S.sn>=0.5||(S.snP!=null&&S.snP>=30)? `<span>🌨 свіжий сніг <b>${cmf(S.sn)} см</b>${S.snHi!=null&&S.snHi>=1?` <i>${cmf(S.snLo)}…${cmf(S.snHi)}</i>`:""}${S.snP!=null?` · ${S.snP}%`:""}</span>`:"")+
+      (S.depth!=null&&S.depth>=1? `<span>❄️ на землі ~<b>${Math.round(S.depth)} см</b></span>`:"")+`</div>`;
+    return `<section class="card"><h2><span>${dayName(day)}</span><span>${pb} ${ag}</span></h2>${sm}<details class="sm"><summary>За моделями</summary>${html}</details></section>`;
   }).join("");
   document.getElementById("extraDays").innerHTML = days.map(day=>{
     const {html} = dayTable(day, extraJ, false); if(!html) return "";
@@ -442,7 +445,6 @@ function renderDays(){
 }
 
 // ===== перевірка моделей за останні 2 дні =====
-const median = a => { const b=a.filter(x=>x!=null).sort((x,y)=>x-y); if(!b.length) return null; const m=b.length>>1; return b.length%2? b[m] : (b[m-1]+b[m])/2; };
 function vUrl(id, vars){
   const h=vars.flatMap(v=>[v, v+"_previous_day1", v+"_previous_day2"]).join(",");
   return `https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=${h}&models=${id}&timezone=auto&past_days=2&forecast_days=1`;

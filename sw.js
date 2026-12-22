@@ -1,9 +1,9 @@
 // Службовий працівник: сторінка відкривається без мережі й показує останній завантажений прогноз.
 // Стратегія: спершу мережа (щоб оновлення приходили одразу), якщо її немає — збережена копія.
 "use strict";
-const SHELL = "pohoda-shell-v1", DATA = "pohoda-data-v1";
-const SHELL_FILES = ["./", "index.html", "css/style.css", "js/config.js", "js/app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
-const API_HOSTS = ["api.open-meteo.com", "ensemble-api.open-meteo.com", "previous-runs-api.open-meteo.com"];
+const SHELL = "pohoda-shell-v2", DATA = "pohoda-data-v1";
+const SHELL_FILES = ["./", "index.html", "css/style.css", "js/config.js", "js/consensus.js", "js/app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
+const API_HOSTS = ["api.open-meteo.com", "ensemble-api.open-meteo.com", "previous-runs-api.open-meteo.com", "raw.githubusercontent.com"];
 const API_TIMEOUT = 12000;
 
 self.addEventListener("install", e => {

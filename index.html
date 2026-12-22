@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Політика безпеки: код і стилі лише свої, мережа — лише сервіс погоди Open-Meteo -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://ensemble-api.open-meteo.com https://previous-runs-api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://ensemble-api.open-meteo.com https://previous-runs-api.open-meteo.com https://geocoding-api.open-meteo.com https://raw.githubusercontent.com/Sava-mas/pohoda/; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Погода — порівняння моделей</title>
 <meta name="description" content="Прогноз погоди для Львова й Карпат: порівняння провідних погодних моделей, попередження, погодинний графік.">
@@ -34,7 +34,7 @@
 
   <section class="card">
     <h2>Погодинно на 3 дні</h2>
-    <details class="sm"><summary>Як читати</summary><div class="sub">Кожну модель показано лише в тих годинах, які вона справді рахує. Опади — сума за крок моделі. Сині стовпчики внизу графіка — ймовірність опадів за ансамблем ECMWF. Прокручуйте таблицю або ведіть пальцем по графіку — лінія показує вибрану годину, а під графіком завжди видно цю годину, середню температуру й ймовірність опадів. Можна й торкнутися рядка. ❄ біля опадів означає сніг. Торкніться назви моделі, щоб сховати чи показати її (додаткові моделі спершу сховані).</div></details>
+    <details class="sm"><summary>Як читати</summary><div class="sub">Чорна лінія «Підсумок» — спільний прогноз усіх основних моделей; біля Львова, Івано-Франківська й Тернополя він виправлений за вимірами метеостанцій. Сіра смуга — діапазон, у який потрапляє 80% прогонів ансамблю ECMWF: що ширша, то непевніший прогноз. Кожну модель показано лише в тих годинах, які вона справді рахує. Опади — сума за крок моделі. Сині стовпчики внизу графіка — ймовірність опадів за ансамблем ECMWF. Прокручуйте таблицю або ведіть пальцем по графіку — лінія показує вибрану годину, а під графіком завжди видно цю годину, спільну температуру, діапазон і ймовірність опадів. Можна й торкнутися рядка. ❄ біля опадів означає сніг. Торкніться назви моделі, щоб сховати чи показати її (додаткові моделі спершу сховані).</div></details>
     <div id="legend" class="legend"></div>
     <div id="stick"><div id="chart"></div><div id="readout"></div></div>
     <div class="scroll"><table id="hourly" class="hourly"></table></div>
@@ -44,7 +44,7 @@
 
   <section class="card">
     <details id="extra">
-      <summary>Додаткові моделі (JMA, GEM, GRAPES, GraphCast)</summary>
+      <summary>Додаткові моделі (JMA, GEM, GRAPES)</summary>
       <div class="sub" style="margin:6px 0">Незалежні, але для заходу України менш точні: грубша сітка або нижчі результати в міжнародних порівняннях. Корисні як «друга думка».</div>
       <div id="extraDays"></div>
     </details>
@@ -52,7 +52,9 @@
 
   <section class="card">
     <details id="verify">
-      <summary>Перевірка моделей за останні 2 дні</summary>
+      <summary>Точність моделей</summary>
+      <div id="vstation"></div>
+      <h3>Останні 2 дні</h3>
       <div class="sub" style="margin:6px 0">Що кожна модель прогнозувала за добу наперед і наскільки це збіглося. Δt° — середня похибка температури, мм — опади, далі — чи давала модель сніг за 1 і за 2 доби наперед. Опорні значення — медіана найсвіжіших розрахунків усіх моделей, а не виміри метеостанції, тож це орієнтир. Сніг порівнюйте з тим, що ви самі бачили.</div>
       <div id="vout"></div>
     </details>
@@ -74,6 +76,7 @@
   </section>
 </main>
 <script src="js/config.js"></script>
+<script src="js/consensus.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
