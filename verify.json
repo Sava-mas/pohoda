@@ -916,13 +916,13 @@
  "log": {
   "lviv": {
    "meteostat": {
-    "виміри": 316,
+    "виміри": 8,
     "джерела": {
-     "metno_forecast": 765,
-     "ghcnh": 316
+     "metno_forecast": 89,
+     "ghcnh": 8
     }
    },
-   "ogimet": 359,
+   "ogimet": 32,
    "ecmwf_ifs": {
     "d1": 1104,
     "d3": 1104
@@ -971,21 +971,17 @@
    "cma_grapes_global": {
     "d1": 1081,
     "d3": 1000
-   },
-   "gfs_graphcast025": {
-    "d1": 0,
-    "d3": 0
    }
   },
   "frankivsk": {
    "meteostat": {
-    "виміри": 178,
+    "виміри": 14,
     "джерела": {
-     "dwd_mosmix": 903,
-     "dwd_poi": 178
+     "dwd_mosmix": 83,
+     "dwd_poi": 14
     }
    },
-   "ogimet": 360,
+   "ogimet": 32,
    "ecmwf_ifs": {
     "d1": 1104,
     "d3": 1104
@@ -1010,12 +1006,12 @@
     "d1": 1104,
     "d3": 1104
    },
-   "icon_d2": "HTTP 400 {\"reason\":\"No data is available for this location\",\"error\":true}",
+   "icon_d2": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
    "chmi_aladin_central_europe_2km": {
     "d1": 1104,
     "d3": 0
    },
-   "dmi_harmonie_arome_europe": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
+   "dmi_harmonie_arome_europe": "HTTP 400 {\"reason\":\"No data is available for this location\",\"error\":true}",
    "knmi_harmonie_arome_europe": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
    "jma_seamless": {
     "d1": 1104,
@@ -1028,21 +1024,17 @@
    "cma_grapes_global": {
     "d1": 1081,
     "d3": 1000
-   },
-   "gfs_graphcast025": {
-    "d1": 0,
-    "d3": 0
    }
   },
   "ternopil": {
    "meteostat": {
-    "виміри": 318,
+    "виміри": 8,
     "джерела": {
-     "metno_forecast": 763,
-     "ghcnh": 318
+     "metno_forecast": 89,
+     "ghcnh": 8
     }
    },
-   "ogimet": 360,
+   "ogimet": 32,
    "ecmwf_ifs": {
     "d1": 1104,
     "d3": 1104
@@ -1067,7 +1059,7 @@
     "d1": 1104,
     "d3": 1104
    },
-   "icon_d2": "HTTP 400 {\"reason\":\"No data is available for this location\",\"error\":true}",
+   "icon_d2": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
    "chmi_aladin_central_europe_2km": {
     "d1": 1104,
     "d3": 0
@@ -1085,10 +1077,6 @@
    "cma_grapes_global": {
     "d1": 1081,
     "d3": 1000
-   },
-   "gfs_graphcast025": {
-    "d1": 0,
-    "d3": 0
    }
   }
  }
