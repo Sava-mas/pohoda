@@ -27,8 +27,6 @@ const MODELS = [
   {id:"jma_seamless",         name:"JMA (Японія)",              grp:"extra", step:6, c:"#e377c2"},
   {id:"gem_seamless",         name:"GEM (Канада)",              grp:"extra", step:3, c:"#7f7f7f"},
   {id:"cma_grapes_global",    name:"GRAPES (Китай)",            grp:"extra", step:3, c:"#bcbd22"},
-  {id:"bom_access_global",    name:"ACCESS-G (Австралія)",      grp:"extra", step:1, c:"#17becf"},
-  {id:"kma_seamless",         name:"KMA (Корея)",               grp:"extra", step:3, c:"#6a3d9a"},
   {id:"gfs_graphcast025",     name:"GraphCast (Google, ШІ)",    grp:"extra", step:6, c:"#b15928"}
 ];
 const ENS_IDS = ["ecmwf_ifs025", "ecmwf_ifs025_ensemble"]; // пробуємо по черзі

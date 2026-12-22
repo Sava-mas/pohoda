@@ -1,0 +1,33 @@
+name: Перевірка моделей за вимірами
+on:
+  schedule:
+    - cron: "23 5,17 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/verify.yml", "js/config.js"]
+permissions:
+  contents: write
+concurrency:
+  group: verify
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # результати живуть в окремій гілці data, щоб не засмічувати історію сторінки
+      - name: Гілка data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin data; then git worktree add -B data out FETCH_HEAD
+          else git worktree add --detach out && cd out && git checkout --orphan data && git rm -rfq . ; fi
+      - run: python3 scripts/verify.py out
+      - name: Зразки відповідей для тестів
+        if: github.event_name != 'schedule'
+        run: python3 scripts/probe.py out
+      - name: Зберегти
+        run: |
+          cd out && git add -A
+          git diff --cached --quiet || (git commit -qm "Виміри й поправки" && git push origin HEAD:data)
