@@ -158,3 +158,13 @@ a{color:var(--accent)}
 .dsum i{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
 #verify h3{font-size:14px;margin:16px 0 0}
 .badge{white-space:nowrap}
+
+/* долина й хребет */
+.rhead,.rd{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+.rhead{font-size:13px;color:var(--mute);font-weight:600}
+.rd{border-top:1px solid var(--line);padding:10px 0;margin-top:8px}
+.rday{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.rc{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.rc b{font-size:20px;line-height:1.25}
+.rnote{grid-column:1/-1;font-size:14px;margin-top:4px}
+.wwarn{color:var(--warm);font-weight:600}.wbad{color:#d94b2b;font-weight:700}

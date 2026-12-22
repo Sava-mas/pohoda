@@ -4,11 +4,11 @@ const DAYS = 7, HOURS = 72;
 // місця: координати населених пунктів (для сіл — приблизно центр села)
 const PLACES = [
   {id:"lviv",      name:"Львів",            lat:49.8397, lon:24.0297},
-  {id:"skole",     name:"Сколе",            lat:49.0364, lon:23.5133},
-  {id:"slavske",   name:"Славське",         lat:48.8483, lon:23.4489},
+  {id:"skole",     name:"Сколе",            lat:49.0364, lon:23.5133, peak:{name:"Парашка", elev:1268}},
+  {id:"slavske",   name:"Славське",         lat:48.8483, lon:23.4489, peak:{name:"Тростян", elev:1232}},
   {id:"mukachevo", name:"Мукачево",         lat:48.4414, lon:22.7178},
-  {id:"osmoloda",  name:"Осмолода",         lat:48.6639, lon:24.0181},
-  {id:"stara-huta",name:"Стара Гута",       lat:48.6300, lon:24.1900},
+  {id:"osmoloda",  name:"Осмолода",         lat:48.6639, lon:24.0181, peak:{name:"Грофа", elev:1748}},
+  {id:"stara-huta",name:"Стара Гута",       lat:48.6300, lon:24.1900, peak:{name:"Велика Сивуля", elev:1836}},
   {id:"frankivsk", name:"Івано-Франківськ", lat:48.9226, lon:24.7111},
   {id:"ternopil",  name:"Тернопіль",        lat:49.5535, lon:25.5948}
 ];

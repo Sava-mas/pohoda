@@ -65,7 +65,7 @@ async function load(){
   if(!ok){ st.innerHTML='<span class="err">Не вдалося отримати дані, і збереженого прогнозу для цього місця ще немає. Перевірте інтернет і натисніть ↻.</span>'; return; }
   const base = RES.find(Boolean);
   NOWISO = new Date(Date.now() + base.utc_offset_seconds*1000).toISOString().slice(0,13);
-  buildConsensus(); renderStation(); renderNow(); renderWarnings(); renderHourly(); renderDays();
+  buildConsensus(); renderStation(); renderNow(); renderWarnings(); renderHourly(); renderDays(); loadRidge();
   const failed = MODELS.filter((m,j)=>m.grp!=="reg" && !RES[j]).map(short);
   const regOk = MODELS.filter((m,j)=>m.grp==="reg" && RES[j]).map(short);
   const regNo = MODELS.filter((m,j)=>m.grp==="reg" && !RES[j]).map(short);
@@ -537,6 +537,7 @@ function selectPlace(p, fromHash){
   if(!fromHash){ try{ if(PLACES.some(x=>x.id===p.id)) location.hash=p.id; else history.replaceState(null,"",location.pathname+location.search); }catch(e){} }
   renderPlaces();
   CUR.k=null; CUR.manual=false; vLoaded=false; document.getElementById("vout").innerHTML="";
+  document.getElementById("ridge").hidden=true;
   load(); if(document.getElementById("verify").open) loadVerify();
 }
 document.getElementById("pform").addEventListener("submit", async e=>{
