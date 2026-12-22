@@ -1006,7 +1006,7 @@
     "d1": 1104,
     "d3": 1104
    },
-   "icon_d2": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
+   "icon_d2": "HTTP 400 {\"reason\":\"No data is available for this location\",\"error\":true}",
    "chmi_aladin_central_europe_2km": {
     "d1": 1104,
     "d3": 0
@@ -1064,7 +1064,7 @@
     "d1": 1104,
     "d3": 0
    },
-   "dmi_harmonie_arome_europe": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
+   "dmi_harmonie_arome_europe": "HTTP 400 {\"reason\":\"No data is available for this location\",\"error\":true}",
    "knmi_harmonie_arome_europe": "HTTP 400 {\"error\":true,\"reason\":\"No data is available for this location\"}",
    "jma_seamless": {
     "d1": 1104,
