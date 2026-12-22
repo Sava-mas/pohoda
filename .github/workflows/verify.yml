@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["scripts/**", ".github/workflows/verify.yml", "js/config.js"]
+    paths: ["scripts/verify.py", ".github/workflows/verify.yml", "js/config.js"]
 permissions:
   contents: write
 concurrency:
@@ -24,9 +24,6 @@ jobs:
           if git fetch --depth=1 origin data; then git worktree add -B data out FETCH_HEAD
           else git worktree add --detach out && cd out && git checkout --orphan data && git rm -rfq . ; fi
       - run: python3 scripts/verify.py out
-      - name: Зразки відповідей для тестів
-        if: github.event_name != 'schedule'
-        run: python3 scripts/probe.py out
       - name: Зберегти
         run: |
           cd out && git add -A
